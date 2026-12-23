@@ -1,0 +1,645 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>星の日周運動と年周運動</title>
+<meta name="claude:search" content="中学理科「地球と宇宙」の星の日周運動・年周運動シミュレーション。時刻と日付のスライダーや再生ボタンを動かすと、北極側の宇宙から見た太陽・地球・季節の星座の図と、地上（北緯35度）から東西南北の空を見上げた図が連動して動く。夜空をイメージした濃紺の画面に、しし座・さそり座・ペガスス座・オリオン座が色分けされて表示される。天体シミュレーター、星の動きの教材。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700&family=Zen+Maru+Gothic:wght@700;900&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* 配置の考え方：上に2つの図を横並び、その下に「今の空」のひとこと、最下段に操作をまとめる。夜空ひとつの世界観で統一（単一テーマ）。 */
+  color-scheme: dark;
+  --night: #080c26;      /* ページの地 */
+  --panel: #111a44;      /* 図や操作の面 */
+  --edge: #2b3779;       /* 境界線 */
+  --ink: #f3f5ff;        /* 本文 */
+  --soft: #aab4e2;       /* 補助の文字 */
+  --sun: #ffd24a;        /* アクセント（太陽の色） */
+  --spring: #8fe6a2;
+  --summer: #ff8f7d;
+  --autumn: #ffc65c;
+  --winter: #8fd0ff;
+  --font-display: "Zen Maru Gothic", "Hiragino Maru Gothic ProN", "Yu Gothic", sans-serif;
+  --font-body: "Zen Kaku Gothic New", "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: var(--night);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-weight: 500;
+  font-size: clamp(15px, 1.25vw, 20px);
+  line-height: 1.6;
+}
+.wrap {
+  max-width: 1500px;
+  margin: 0 auto;
+  padding: clamp(12px, 1.6vw, 24px) clamp(16px, 2vw, 32px) 32px;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(10px, 1.2vw, 18px);
+}
+header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 20px; }
+h1 {
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-size: clamp(22px, 2.3vw, 36px);
+  line-height: 1.25;
+  margin: 0;
+  text-wrap: balance;
+}
+header p { margin: 0; color: var(--soft); }
+
+.views { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(10px, 1.2vw, 18px); }
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+  padding: clamp(10px, 1vw, 16px);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.panel-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; min-height: 2.6em; }
+h2 {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: clamp(17px, 1.5vw, 24px);
+  margin: 0;
+  line-height: 1.3;
+}
+h2 small { font-family: var(--font-body); font-weight: 500; font-size: 0.72em; color: var(--soft); margin-left: 0.4em; }
+canvas { display: block; width: 100%; aspect-ratio: 4 / 3; border-radius: 10px; background: #050818; }
+.note { margin: 0; color: var(--soft); font-size: 0.86em; min-height: 1.6em; }
+.note b { color: var(--ink); font-weight: 700; }
+.dot { display: inline-block; width: 0.7em; height: 0.7em; border-radius: 50%; background: #ff5b6e; border: 2px solid #fff; vertical-align: -0.05em; margin-right: 0.2em; }
+
+.seg { display: inline-flex; border: 1px solid var(--edge); border-radius: 999px; overflow: hidden; background: var(--night); }
+.seg button {
+  font: inherit; font-family: var(--font-display); font-weight: 700;
+  color: var(--soft); background: transparent; border: 0;
+  padding: 0.3em 1em; min-width: 3em; cursor: pointer;
+}
+.seg button[aria-pressed="true"] { background: var(--sun); color: #1a1500; }
+
+.now {
+  margin: 0;
+  background: var(--panel);
+  border: 1px solid var(--edge);
+  border-left: 6px solid var(--sun);
+  border-radius: 10px;
+  padding: 0.55em 1em;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.1em;
+}
+.now .when { color: var(--sun); margin-right: 0.6em; }
+.c-leo { color: var(--spring); } .c-sco { color: var(--summer); }
+.c-peg { color: var(--autumn); } .c-ori { color: var(--winter); }
+
+.controls {
+  background: var(--panel);
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+  padding: clamp(12px, 1.2vw, 20px);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: clamp(12px, 1.4vw, 22px) clamp(16px, 2vw, 36px);
+}
+.ctl { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.ctl-top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.ctl label { font-family: var(--font-display); font-weight: 700; }
+.ctl output {
+  font-family: var(--font-display); font-weight: 900;
+  font-size: 1.5em; line-height: 1; color: var(--sun);
+  font-variant-numeric: tabular-nums;
+}
+input[type="range"] { width: 100%; height: 34px; margin: 0; accent-color: var(--sun); cursor: pointer; }
+.ticks { display: grid; color: var(--soft); font-size: 0.72em; line-height: 1; font-variant-numeric: tabular-nums; }
+.ticks.m { grid-template-columns: repeat(12, 1fr); }
+.ticks.h { grid-template-columns: repeat(4, 1fr); }
+.play {
+  font: inherit; font-family: var(--font-display); font-weight: 700; font-size: 1.05em;
+  color: var(--ink); background: #1d2a66; border: 2px solid var(--edge); border-radius: 12px;
+  padding: 0.6em 0.8em; min-height: 52px; cursor: pointer; text-align: left;
+  display: flex; align-items: center; gap: 0.6em;
+}
+.play .ico { font-size: 1.2em; width: 1.2em; text-align: center; color: var(--sun); }
+.play small { display: block; font-family: var(--font-body); font-weight: 500; font-size: 0.74em; color: var(--soft); }
+.play[aria-pressed="true"] { background: var(--sun); border-color: var(--sun); color: #1a1500; }
+.play[aria-pressed="true"] .ico, .play[aria-pressed="true"] small { color: #3d3200; }
+.opts { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px 28px; }
+.opts label { display: inline-flex; align-items: center; gap: 0.5em; cursor: pointer; }
+.opts input { width: 1.3em; height: 1.3em; accent-color: var(--sun); }
+button:focus-visible, input:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+
+@media (max-width: 820px) {
+  .views, .controls { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>星の日周運動と年周運動</h1>
+    <p>時刻や日付を動かして、宇宙から見た地球と、地上から見た空をくらべよう。</p>
+  </header>
+
+  <div class="views">
+    <section class="panel" aria-labelledby="h-space">
+      <div class="panel-head">
+        <h2 id="h-space">宇宙から見ると<small>北極の上から見下ろした図</small></h2>
+      </div>
+      <canvas id="space" role="img" aria-label="太陽のまわりを回る地球と、季節の星座の位置を示す図"></canvas>
+      <p class="note"><span class="dot"></span><b>観測者（日本）</b>　矢印は観測者にとっての方位。地球は反時計回りに自転・公転しています。</p>
+    </section>
+
+    <section class="panel" aria-labelledby="h-sky">
+      <div class="panel-head">
+        <h2 id="h-sky">地上から見ると<small>日本（北緯35°）</small></h2>
+        <div class="seg" role="group" aria-label="見る方位">
+          <button type="button" data-dir="90" aria-pressed="false">東</button>
+          <button type="button" data-dir="180" aria-pressed="true">南</button>
+          <button type="button" data-dir="270" aria-pressed="false">西</button>
+          <button type="button" data-dir="0" aria-pressed="false">北</button>
+        </div>
+      </div>
+      <canvas id="sky" role="img" aria-label="地上から見上げた空の星座の図"></canvas>
+      <p class="note" id="hint">下のボタンで星を動かしてみよう。</p>
+    </section>
+  </div>
+
+  <p class="now" id="now" aria-live="polite"></p>
+
+  <section class="controls" aria-label="操作">
+    <div class="ctl">
+      <div class="ctl-top"><label for="time">時刻</label><output id="timeOut" for="time"></output></div>
+      <input type="range" id="time" min="0" max="1430" step="10" value="1260">
+      <div class="ticks h" aria-hidden="true"><span>0時</span><span>6時</span><span>12時</span><span>18時</span></div>
+    </div>
+    <div class="ctl">
+      <div class="ctl-top"><label for="date">日付</label><output id="dateOut" for="date"></output></div>
+      <input type="range" id="date" min="0" max="364" step="1" value="0">
+      <div class="ticks m" aria-hidden="true"><span>1月</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>10</span><span>11</span><span>12</span></div>
+    </div>
+    <button type="button" class="play" id="playDay" aria-pressed="false">
+      <span class="ico">▶</span><span>1日の動きを見る<small>日周運動：時刻が進む</small></span>
+    </button>
+    <button type="button" class="play" id="playYear" aria-pressed="false">
+      <span class="ico">▶</span><span>1年の動きを見る<small>年周運動：同じ時刻のまま日付が進む</small></span>
+    </button>
+    <div class="opts">
+      <label><input type="checkbox" id="trail"> 星の通り道を残す</label>
+      <label><input type="checkbox" id="dayStars"> 昼も星を表示する</label>
+    </div>
+  </section>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var RAD = Math.PI / 180;
+  var LAT = 35 * RAD;
+  var SIN_LAT = Math.sin(LAT), COS_LAT = Math.cos(LAT);
+  var FONT = '"Zen Maru Gothic", "Hiragino Maru Gothic ProN", "Yu Gothic", sans-serif';
+
+  // 星の位置：[赤経(時), 赤緯(度), 明るさ 1〜3]
+  var CONS = [
+    { id: 'leo', name: 'しし座', season: '春', color: '#8fe6a2', stars: [
+        [10.14, 11.97, 3], [10.12, 16.76, 1], [10.33, 19.84, 2], [10.28, 23.42, 1], [9.88, 26.0, 1],
+        [9.76, 23.77, 1], [11.82, 14.57, 2], [11.24, 20.52, 2], [11.24, 15.43, 1]],
+      lines: [[0,1],[1,2],[2,3],[3,4],[4,5],[2,7],[7,6],[6,8],[8,0],[7,8]] },
+    { id: 'sco', name: 'さそり座', season: '夏', color: '#ff8f7d', stars: [
+        [16.49, -26.43, 3], [16.09, -19.8, 2], [16.00, -22.62, 2], [15.98, -26.11, 1], [16.35, -25.59, 1],
+        [16.60, -28.22, 1], [16.84, -34.29, 2], [16.86, -38.05, 1], [16.90, -42.36, 1], [17.20, -43.24, 1],
+        [17.62, -43.0, 2], [17.79, -40.13, 1], [17.71, -39.03, 1], [17.56, -37.10, 2]],
+      lines: [[1,2],[2,3],[2,4],[4,0],[0,5],[5,6],[6,7],[7,8],[8,9],[9,10],[10,11],[11,12],[12,13]] },
+    { id: 'peg', name: 'ペガスス座', season: '秋', color: '#ffc65c', stars: [
+        [23.08, 15.2, 2], [23.06, 28.08, 2], [24.14, 29.09, 2], [24.22, 15.18, 2],
+        [22.69, 10.83, 1], [22.17, 6.2, 1], [21.74, 9.88, 2], [22.72, 30.22, 1]],
+      lines: [[0,1],[1,2],[2,3],[3,0],[0,4],[4,5],[5,6],[1,7]] },
+    { id: 'ori', name: 'オリオン座', season: '冬', color: '#8fd0ff', stars: [
+        [5.92, 7.4, 3], [5.24, -8.2, 3], [5.42, 6.35, 2], [5.80, -9.67, 2],
+        [5.68, -1.94, 2], [5.60, -1.20, 2], [5.53, -0.30, 2]],
+      lines: [[0,2],[2,6],[6,5],[5,4],[4,3],[3,1],[1,6],[0,4]] },
+    { id: 'uma', name: '北斗七星', color: '#dfe6ff', stars: [
+        [11.06, 61.75, 2], [11.03, 56.38, 2], [11.90, 53.69, 2], [12.26, 57.03, 1],
+        [12.90, 55.96, 2], [13.40, 54.93, 2], [13.79, 49.31, 2]],
+      lines: [[0,1],[1,2],[2,3],[3,0],[3,4],[4,5],[5,6]] },
+    { id: 'cas', name: 'カシオペヤ座', color: '#dfe6ff', stars: [
+        [0.15, 59.15, 2], [0.68, 56.54, 2], [0.95, 60.72, 2], [1.43, 60.24, 2], [1.91, 63.67, 1]],
+      lines: [[0,1],[1,2],[2,3],[3,4]] },
+    { id: 'pol', name: '北極星', color: '#fff3b0', stars: [[2.53, 89.26, 3]], lines: [] }
+  ];
+  CONS.forEach(function (c) {
+    var ra = 0, dec = 0;
+    c.stars.forEach(function (s) { ra += s[0] * 15; dec += s[1]; });
+    c.ra = ra / c.stars.length; c.dec = dec / c.stars.length;
+  });
+  var SEASONAL = CONS.slice(0, 4);
+
+  // 背景の小さな星（天球上に固定）
+  function rng(seed) {
+    return function () {
+      seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+      var t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  var rnd = rng(20261212);
+  var BG = [];
+  for (var i = 0; i < 260; i++) {
+    BG.push([rnd() * 360, Math.asin(rnd() * 2 - 1) / RAD, 0.4 + rnd() * 0.9, 0.25 + rnd() * 0.45]);
+  }
+  var SPACE_BG = [];
+  for (i = 0; i < 140; i++) SPACE_BG.push([rnd(), rnd(), 0.4 + rnd() * 0.9, 0.15 + rnd() * 0.4]);
+
+  // ---- 状態 ----
+  var MONTH_DAYS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  function todayIndex() {
+    var d = new Date(), n = d.getDate() - 1;
+    for (var m = 0; m < d.getMonth(); m++) n += MONTH_DAYS[m];
+    return Math.min(364, n);
+  }
+  var st = { day: todayIndex(), tMin: 21 * 60, dir: 180, mode: null, lastMode: null, trail: false, dayStars: false };
+  var trailAcc = 0, prevLst = null;
+
+  function mod(a, n) { return ((a % n) + n) % n; }
+  function clamp(x, a, b) { return Math.max(a, Math.min(b, x)); }
+
+  // 太陽の位置と恒星時（教材用の簡略モデル：春分を3月20日とし、均時差は無視）
+  function sky() {
+    var D = st.day + st.tMin / 1440;
+    var lam = 360 * (D - 78) / 365;
+    var sunRA = mod(lam, 360);
+    var sunDec = Math.asin(Math.sin(23.44 * RAD) * Math.sin(lam * RAD)) / RAD;
+    var lst = mod(sunRA + 15 * (st.tMin / 60 - 12), 360);
+    return { sunRA: sunRA, sunDec: sunDec, lst: lst };
+  }
+  // 地平座標の単位ベクトル [東, 北, 上]
+  function vec(raDeg, decDeg, lst) {
+    var H = (lst - raDeg) * RAD, d = decDeg * RAD;
+    var cd = Math.cos(d), sd = Math.sin(d);
+    return [-cd * Math.sin(H), COS_LAT * sd - SIN_LAT * cd * Math.cos(H), SIN_LAT * sd + COS_LAT * cd * Math.cos(H)];
+  }
+  function altOf(v) { return Math.asin(clamp(v[2], -1, 1)) / RAD; }
+  function azOf(v) { return mod(Math.atan2(v[0], v[1]) / RAD, 360); }
+
+  // ---- キャンバス ----
+  function setup(id) {
+    var c = document.getElementById(id);
+    return { c: c, ctx: c.getContext('2d'), w: 0, h: 0 };
+  }
+  var SP = setup('space'), SK = setup('sky');
+  function fit(o) {
+    var dpr = window.devicePixelRatio || 1;
+    var w = o.c.clientWidth, h = o.c.clientHeight;
+    if (!w || !h) return;
+    o.w = w; o.h = h;
+    o.c.width = Math.round(w * dpr); o.c.height = Math.round(h * dpr);
+    o.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  function mix(a, b, f) {
+    return 'rgb(' + Math.round(a[0] + (b[0] - a[0]) * f) + ',' + Math.round(a[1] + (b[1] - a[1]) * f) + ',' + Math.round(a[2] + (b[2] - a[2]) * f) + ')';
+  }
+  function star(ctx, x, y, r, color, a) {
+    ctx.globalAlpha = a * 0.25; ctx.fillStyle = color;
+    ctx.beginPath(); ctx.arc(x, y, r * 2.4, 0, 7); ctx.fill();
+    ctx.globalAlpha = a; ctx.fillStyle = '#fff';
+    ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+  function label(ctx, text, x, y, px, color, weight) {
+    ctx.font = (weight === 'plain' ? 900 : weight || 700) + ' ' + px + 'px ' + FONT;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    var half = ctx.measureText(text).width / 2 + 4, cw = ctx.canvas.clientWidth;
+    if (half * 2 < cw) x = clamp(x, half, cw - half);
+    if (weight !== 'plain') {
+      ctx.lineWidth = Math.max(3, px * 0.28); ctx.strokeStyle = 'rgba(5,8,24,0.75)'; ctx.lineJoin = 'round';
+      ctx.strokeText(text, x, y);
+    }
+    ctx.fillStyle = color; ctx.fillText(text, x, y);
+  }
+  function arrow(ctx, x1, y1, x2, y2, color, w) {
+    var a = Math.atan2(y2 - y1, x2 - x1), hd = w * 3.2;
+    ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = w; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2 - Math.cos(a) * hd * 0.6, y2 - Math.sin(a) * hd * 0.6); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x2, y2);
+    ctx.lineTo(x2 - Math.cos(a - 0.45) * hd, y2 - Math.sin(a - 0.45) * hd);
+    ctx.lineTo(x2 - Math.cos(a + 0.45) * hd, y2 - Math.sin(a + 0.45) * hd);
+    ctx.closePath(); ctx.fill();
+  }
+
+  // ---- 宇宙から見た図 ----
+  function drawSpace(s) {
+    var ctx = SP.ctx, w = SP.w, h = SP.h;
+    if (!w) return;
+    var cx = w / 2, cy = h / 2, R = Math.min(h, w * 0.8) / 2;
+    var fs = Math.max(11, R * 0.066);
+    ctx.fillStyle = '#050818'; ctx.fillRect(0, 0, w, h);
+    SPACE_BG.forEach(function (b) {
+      ctx.globalAlpha = b[3]; ctx.fillStyle = '#cfd8ff';
+      ctx.beginPath(); ctx.arc(b[0] * w, b[1] * h, b[2], 0, 7); ctx.fill();
+    });
+    ctx.globalAlpha = 1;
+
+    var orbitR = R * 0.36, ringR = R * 0.72, figR = R * 0.13, earthR = R * 0.085;
+    function pt(angDeg, r) { return [cx + r * Math.cos(angDeg * RAD), cy - r * Math.sin(angDeg * RAD)]; }
+
+    // 公転軌道と向き
+    ctx.strokeStyle = 'rgba(170,180,226,0.55)'; ctx.lineWidth = 1.5; ctx.setLineDash([5, 6]);
+    ctx.beginPath(); ctx.arc(cx, cy, orbitR, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+    [45, 135, 225, 315].forEach(function (a) {
+      var p = pt(a, orbitR), tx = -Math.sin(a * RAD), ty = -Math.cos(a * RAD), k = Math.max(5, R * 0.03);
+      ctx.fillStyle = 'rgba(170,180,226,0.9)';
+      ctx.beginPath(); ctx.moveTo(p[0] + tx * k, p[1] + ty * k);
+      ctx.lineTo(p[0] - tx * k * 0.6 - ty * k * 0.7, p[1] - ty * k * 0.6 + tx * k * 0.7);
+      ctx.lineTo(p[0] - tx * k * 0.6 + ty * k * 0.7, p[1] - ty * k * 0.6 - tx * k * 0.7);
+      ctx.closePath(); ctx.fill();
+    });
+    [['3月', 180], ['6月', 270], ['9月', 0], ['12月', 90]].forEach(function (m) {
+      var p = pt(m[1], orbitR - earthR - fs * 0.8);
+      label(ctx, m[0], p[0], p[1], fs * 0.85, 'rgba(170,180,226,0.95)', 700);
+    });
+
+    // 太陽
+    var g = ctx.createRadialGradient(cx, cy, 0, cx, cy, R * 0.2);
+    g.addColorStop(0, 'rgba(255,225,120,0.9)'); g.addColorStop(0.35, 'rgba(255,190,60,0.35)'); g.addColorStop(1, 'rgba(255,190,60,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, R * 0.2, 0, 7); ctx.fill();
+    ctx.fillStyle = '#ffd24a'; ctx.beginPath(); ctx.arc(cx, cy, R * 0.075, 0, 7); ctx.fill();
+    label(ctx, '太陽', cx, cy, fs * 0.8, '#5a3d00', 'plain');
+
+    // 季節の星座（地平線より上にあるものを明るく）
+    SEASONAL.forEach(function (c) {
+      var up = altOf(vec(c.ra, c.dec, s.lst)) > 0;
+      var p = pt(c.ra, ringR), ext = 1;
+      c.stars.forEach(function (q) {
+        ext = Math.max(ext, Math.abs((q[0] * 15 - c.ra) * Math.cos(q[1] * RAD)), Math.abs(q[1] - c.dec));
+      });
+      var k = figR / ext;
+      function sp(q) { return [p[0] - (q[0] * 15 - c.ra) * Math.cos(q[1] * RAD) * k, p[1] - (q[1] - c.dec) * k]; }
+      ctx.globalAlpha = up ? 0.95 : 0.3;
+      ctx.strokeStyle = c.color; ctx.lineWidth = 1.6; ctx.lineJoin = 'round';
+      ctx.beginPath();
+      c.lines.forEach(function (l) { var a = sp(c.stars[l[0]]), b = sp(c.stars[l[1]]); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); });
+      ctx.stroke();
+      c.stars.forEach(function (q) { var a = sp(q); star(ctx, a[0], a[1], 0.9 + q[2] * 0.45, c.color, up ? 1 : 0.3); });
+      ctx.globalAlpha = up ? 1 : 0.45;
+      var above = Math.sin(c.ra * RAD) > 0.7;
+      label(ctx, c.name + '（' + c.season + '）', p[0], p[1] + (above ? -1 : 1) * (figR + fs * 0.9), fs, c.color, 700);
+      ctx.globalAlpha = 1;
+    });
+
+    // 地球（太陽側が昼）
+    var eAng = s.sunRA + 180, e = pt(eAng, orbitR);
+    ctx.fillStyle = '#172457'; ctx.beginPath(); ctx.arc(e[0], e[1], earthR, 0, 7); ctx.fill();
+    var sa = -s.sunRA * RAD;
+    ctx.fillStyle = '#58b4ff'; ctx.beginPath(); ctx.arc(e[0], e[1], earthR, sa - Math.PI / 2, sa + Math.PI / 2); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#dfe9ff'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(e[0], e[1], earthR, 0, 7); ctx.stroke();
+
+    // 観測者と方位
+    var la = s.lst * RAD, ox = Math.cos(la), oy = -Math.sin(la);   // 外向き＝南
+    var tx = -Math.sin(la), ty = -Math.cos(la);                     // 自転の向き＝東
+    var o = [e[0] + ox * earthR, e[1] + oy * earthR];
+    var aw = Math.max(1.6, R * 0.011);
+    arrow(ctx, o[0], o[1], o[0] + ox * earthR * 2.1, o[1] + oy * earthR * 2.1, '#fff', aw);
+    arrow(ctx, o[0], o[1], o[0] + tx * earthR * 1.5, o[1] + ty * earthR * 1.5, '#fff', aw);
+    arrow(ctx, o[0], o[1], o[0] - tx * earthR * 1.5, o[1] - ty * earthR * 1.5, '#fff', aw);
+    label(ctx, '南', o[0] + ox * (earthR * 2.1 + fs * 0.8), o[1] + oy * (earthR * 2.1 + fs * 0.8), fs, '#fff', 900);
+    label(ctx, '東', o[0] + tx * (earthR * 1.5 + fs * 0.8), o[1] + ty * (earthR * 1.5 + fs * 0.8), fs * 0.9, '#fff', 700);
+    label(ctx, '西', o[0] - tx * (earthR * 1.5 + fs * 0.8), o[1] - ty * (earthR * 1.5 + fs * 0.8), fs * 0.9, '#fff', 700);
+    ctx.fillStyle = '#ff5b6e'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(o[0], o[1], Math.max(3.5, earthR * 0.26), 0, 7); ctx.fill(); ctx.stroke();
+  }
+
+  // ---- 地上から見た図 ----
+  var DIR_NAMES = ['北', '北東', '東', '南東', '南', '南西', '西', '北西'];
+  function drawSky(s) {
+    var ctx = SK.ctx, w = SK.w, h = SK.h;
+    if (!w) return;
+    var y0 = h * 0.86, sc = Math.min(w / 2 / 1.2, y0 / 1.85), cx = w / 2;
+    var fs = Math.max(11, w / 44);
+    var A = st.dir * RAD, fx = Math.sin(A), fy = Math.cos(A), rx = Math.cos(A), ry = -Math.sin(A);
+    function proj(v) {   // 地平線の中心を基準にしたステレオ投影
+      var f = v[0] * fx + v[1] * fy;
+      if (f < -0.35) return null;
+      var k = 2 / (1 + f);
+      return [cx + (v[0] * rx + v[1] * ry) * k * sc, y0 - v[2] * k * sc];
+    }
+    var sunV = vec(s.sunRA, s.sunDec, s.lst), sunAlt = altOf(sunV);
+    var day = clamp((sunAlt + 12) / 18, 0, 1);
+    var starA = st.dayStars ? 1 : clamp((-sunAlt - 3) / 6, 0, 1);
+
+    var g = ctx.createLinearGradient(0, 0, 0, y0);
+    g.addColorStop(0, mix([6, 10, 36], [52, 132, 212], day));
+    g.addColorStop(1, mix([24, 34, 88], [170, 214, 246], day));
+    ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+
+    ctx.save();
+    ctx.beginPath(); ctx.rect(0, 0, w, y0); ctx.clip();
+
+    // 朝焼け・夕焼け
+    var sunP = proj(sunV), glow = clamp(1 - Math.abs(sunAlt + 2) / 12, 0, 1);
+    if (sunP && glow > 0) {
+      var gg = ctx.createRadialGradient(sunP[0], y0, 0, sunP[0], y0, w * 0.55);
+      gg.addColorStop(0, 'rgba(255,150,70,' + (0.75 * glow) + ')'); gg.addColorStop(1, 'rgba(255,150,70,0)');
+      ctx.fillStyle = gg; ctx.fillRect(0, 0, w, y0);
+    }
+
+    if (starA > 0.01) {
+      BG.forEach(function (b) {
+        var p = proj(vec(b[0], b[1], s.lst));
+        if (!p || p[1] > y0) return;
+        ctx.globalAlpha = b[3] * starA; ctx.fillStyle = '#dfe6ff';
+        ctx.beginPath(); ctx.arc(p[0], p[1], b[2], 0, 7); ctx.fill();
+      });
+      ctx.globalAlpha = 1;
+
+      // 星の通り道
+      if (st.trail && Math.abs(trailAcc) > 0.5) {
+        var n = Math.ceil(Math.abs(trailAcc) / 2);
+        ctx.lineWidth = 1.6; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+        CONS.forEach(function (c) {
+          ctx.strokeStyle = c.color; ctx.globalAlpha = 0.5 * starA;
+          ctx.beginPath();
+          c.stars.forEach(function (q) {
+            var pen = false;
+            for (var i = 0; i <= n; i++) {
+              var p = proj(vec(q[0] * 15, q[1], s.lst - trailAcc * (1 - i / n)));
+              if (!p) { pen = false; continue; }
+              if (pen) ctx.lineTo(p[0], p[1]); else ctx.moveTo(p[0], p[1]);
+              pen = true;
+            }
+          });
+          ctx.stroke();
+        });
+        ctx.globalAlpha = 1;
+      }
+
+      // 星座
+      CONS.forEach(function (c) {
+        var P = c.stars.map(function (q) { return proj(vec(q[0] * 15, q[1], s.lst)); });
+        ctx.strokeStyle = c.color; ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.globalAlpha = 0.85 * starA;
+        ctx.beginPath();
+        c.lines.forEach(function (l) {
+          var a = P[l[0]], b = P[l[1]];
+          if (a && b) { ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); }
+        });
+        ctx.stroke(); ctx.globalAlpha = 1;
+        var bottom = -1e9, sx = 0, cnt = 0, ok = true;
+        P.forEach(function (p, i) {
+          if (!p) { ok = false; return; }
+          star(ctx, p[0], p[1], (1.1 + c.stars[i][2] * 0.75) * Math.max(1, w / 640), c.color, starA);
+          bottom = Math.max(bottom, p[1]); sx += p[0]; cnt++;
+        });
+        var cv = vec(c.ra, c.dec, s.lst);
+        if (ok && cnt && altOf(cv) > 4) {
+          ctx.globalAlpha = starA;
+          label(ctx, c.name, sx / cnt, Math.min(bottom + fs * 1.1, y0 - fs * 0.7), fs, c.color, 700);
+          ctx.globalAlpha = 1;
+        }
+      });
+    }
+
+    // 太陽
+    if (sunP) {
+      var sr = Math.max(10, w * 0.028);
+      var sg = ctx.createRadialGradient(sunP[0], sunP[1], 0, sunP[0], sunP[1], sr * 3.2);
+      sg.addColorStop(0, 'rgba(255,240,170,0.95)'); sg.addColorStop(1, 'rgba(255,240,170,0)');
+      ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(sunP[0], sunP[1], sr * 3.2, 0, 7); ctx.fill();
+      ctx.fillStyle = '#fff3b8'; ctx.beginPath(); ctx.arc(sunP[0], sunP[1], sr, 0, 7); ctx.fill();
+      if (sunAlt > 3) label(ctx, '太陽', sunP[0], sunP[1] + sr + fs * 0.9, fs, '#fff', 700);
+    }
+    ctx.restore();
+
+    // 地面と方位
+    ctx.fillStyle = mix([8, 12, 30], [44, 92, 62], day); ctx.fillRect(0, y0, w, h - y0);
+    ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(0, y0); ctx.lineTo(w, y0); ctx.stroke();
+    for (var i = 0; i < 8; i++) {
+      var az = i * 45 * RAD, f = Math.sin(az) * fx + Math.cos(az) * fy;
+      if (f < 0.2) continue;
+      var x = cx + (Math.sin(az) * rx + Math.cos(az) * ry) * 2 / (1 + f) * sc;
+      if (x < fs || x > w - fs) continue;
+      var main = i * 45 === st.dir;
+      ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.beginPath(); ctx.moveTo(x, y0); ctx.lineTo(x, y0 + (main ? 9 : 6)); ctx.stroke();
+      label(ctx, DIR_NAMES[i], x, y0 + (h - y0) * 0.58, main ? fs * 1.45 : fs, main ? '#ffd24a' : '#f3f5ff', main ? 900 : 700);
+    }
+  }
+
+  // ---- 文字の表示 ----
+  var $ = function (id) { return document.getElementById(id); };
+  function dateText(day) {
+    var m = 0, d = Math.floor(day);
+    while (d >= MONTH_DAYS[m]) { d -= MONTH_DAYS[m]; m++; }
+    return (m + 1) + '月' + (d + 1) + '日';
+  }
+  function timeText(tMin) {
+    var t = Math.floor(tMin / 10) * 10, hh = Math.floor(t / 60), mm = t % 60;
+    return hh + '時' + (mm < 10 ? '0' : '') + mm + '分';
+  }
+  function nowText(s) {
+    var sunAlt = altOf(vec(s.sunRA, s.sunDec, s.lst));
+    var head = '<span class="when">' + dateText(st.day) + ' ' + timeText(st.tMin) + '</span>';
+    if (sunAlt > 0 && !st.dayStars) return head + '昼です。太陽が明るいので、星は見えません。';
+    if (sunAlt > -6 && !st.dayStars) return head + '空がまだ明るく、星は見えにくい時間です。';
+    var parts = [];
+    SEASONAL.forEach(function (c) {
+      var v = vec(c.ra, c.dec, s.lst);
+      if (altOf(v) < 10) return;
+      var az = azOf(v), where = az < 45 || az >= 315 ? '北' : az < 135 ? '東' : az < 225 ? '南' : '西';
+      parts.push(where + 'の空に <span class="c-' + c.id + '">' + c.name + '</span>');
+    });
+    if (!parts.length) return head + '季節の星座は、地平線の近くか下にあります。';
+    return head + parts.join('、') + ' が見えます。';
+  }
+  function hintText() {
+    var m = st.mode || st.lastMode;
+    if (m === 'day') {
+      return '<b>日周運動</b>：星は1時間に約15°動きます。' +
+        (st.dir === 0 ? '北の空では、北極星を中心に反時計回りに回ります。' : '東からのぼり、南の空を通って、西にしずみます。');
+    }
+    if (m === 'year') return '<b>年周運動</b>：同じ時刻に見ると、星は1か月に約30°（1日に約1°）西へ動きます。';
+    return '下のボタンで星を動かしてみよう。';
+  }
+
+  var elTime = $('time'), elDate = $('date'), elNow = $('now'), elHint = $('hint');
+  var lastNow = '', lastHint = '';
+  function render() {
+    var s = sky();
+    if (prevLst !== null && st.trail) {
+      var step = mod(s.lst - prevLst + 180, 360) - 180;
+      trailAcc = Math.abs(step) > 25 ? 0 : clamp(trailAcc + step, -360, 360);   // 大きく飛んだら引き直す
+    }
+    prevLst = s.lst;
+    drawSpace(s); drawSky(s);
+    $('timeOut').textContent = timeText(st.tMin);
+    $('dateOut').textContent = dateText(st.day);
+    var n = nowText(s); if (n !== lastNow) { elNow.innerHTML = n; lastNow = n; }
+    var hn = hintText(); if (hn !== lastHint) { elHint.innerHTML = hn; lastHint = hn; }
+  }
+
+  // ---- 再生 ----
+  var raf = 0, lastT = 0;
+  function setMode(m) {
+    st.mode = m; if (m) st.lastMode = m;
+    [['playDay', 'day'], ['playYear', 'year']].forEach(function (b) {
+      var on = m === b[1], el = $(b[0]);
+      el.setAttribute('aria-pressed', on ? 'true' : 'false');
+      el.querySelector('.ico').textContent = on ? '■' : '▶';
+    });
+    cancelAnimationFrame(raf); lastT = 0;
+    if (m) raf = requestAnimationFrame(tick);
+    render();
+  }
+  function tick(t) {
+    var dt = lastT ? Math.min(0.1, (t - lastT) / 1000) : 0; lastT = t;
+    if (st.mode === 'day') {
+      st.tMin += dt * 120;                       // 1秒で2時間
+      if (st.tMin >= 1440) { st.tMin -= 1440; st.day = (Math.floor(st.day) + 1) % 365; }
+      elTime.value = Math.floor(st.tMin / 10) * 10; elDate.value = Math.floor(st.day);
+    } else if (st.mode === 'year') {
+      st.day += dt * 12;                         // 1秒で12日
+      if (st.day >= 365) st.day -= 365;
+      elDate.value = Math.floor(st.day);
+    }
+    render();
+    if (st.mode) raf = requestAnimationFrame(tick);
+  }
+  $('playDay').addEventListener('click', function () { setMode(st.mode === 'day' ? null : 'day'); });
+  $('playYear').addEventListener('click', function () { setMode(st.mode === 'year' ? null : 'year'); });
+
+  elTime.addEventListener('input', function () {
+    if (st.mode) setMode(null);
+    st.tMin = +elTime.value; st.lastMode = 'day'; render();
+  });
+  elDate.addEventListener('input', function () {
+    if (st.mode) setMode(null);
+    st.day = +elDate.value; st.lastMode = 'year'; render();
+  });
+  document.querySelectorAll('.seg button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      st.dir = +b.dataset.dir;
+      document.querySelectorAll('.seg button').forEach(function (o) { o.setAttribute('aria-pressed', o === b ? 'true' : 'false'); });
+      render();
+    });
+  });
+  $('trail').addEventListener('change', function (e) { st.trail = e.target.checked; trailAcc = 0; render(); });
+  $('dayStars').addEventListener('change', function (e) { st.dayStars = e.target.checked; render(); });
+
+  function resize() { fit(SP); fit(SK); render(); }
+  if (window.ResizeObserver) new ResizeObserver(resize).observe(SK.c);
+  window.addEventListener('resize', resize);
+  elDate.value = st.day; elTime.value = st.tMin;
+  resize();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(render);
+})();
+</script>
+</body>
+</html>
